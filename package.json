@@ -1,0 +1,15 @@
+{
+  "name": "scratch-js-sb3-converter",
+  "version": "0.1.0",
+  "description": "Author and round-trip editable Scratch 3 projects using JavaScript.",
+  "type": "module",
+  "bin": { "scratch-js-sb3-converter": "./bin/cli.js" },
+  "exports": {
+    ".": "./src/index.js",
+    "./blocks": { "types": "./src/blocks.d.ts", "default": "./src/blocks.js" }
+  },
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test", "example": "node bin/cli.js build examples/walker/project.js -o build/walker.sb3" },
+  "files": ["bin", "src", "examples", "README.md"],
+  "dependencies": { "acorn": "^8.15.0", "fflate": "^0.8.2" }
+}

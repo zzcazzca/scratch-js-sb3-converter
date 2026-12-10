@@ -1,0 +1,79 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { makeTarget, readLocalFile, wavInfo } from './assets.js';
+import { readAuthor } from './author.js';
+import { compileBlocks } from './compile-blocks.js';
+import { restoreStacks } from './identity.js';
+import { writeArchive } from './archive.js';
+
+export const digest = (bytes, algorithm = 'sha256') => createHash(algorithm).update(bytes).digest('hex');
+
+function addAsset(map, name, bytes) {
+  if (map.has(name) && !map.get(name).equals(bytes)) throw new Error('Conflicting asset bytes: ' + name);
+  map.set(name, bytes);
+}
+
+function readMetadata(base, config) {
+  if (!config) return { header: {meta:{semver:'3.0.0',agent:'scratch-js-sb3-converter'}, monitors:[], extensions:[]}, assets:[], targets:{} };
+  const meta = JSON.parse(readLocalFile(base, config.source));
+  if (meta.version !== 1 || !meta.header || !Array.isArray(meta.assets) || !meta.targets) throw new Error('Invalid project metadata');
+  return meta;
+}
+
+function importedAssets(base, metadata, nativeTargets) {
+  const assets = new Map(), changed = new Map();
+  for (const asset of metadata.assets) {
+    const bytes = readLocalFile(base, asset.file);
+    let name = asset.name;
+    if (digest(bytes) !== asset.sha256) {
+      const extension = path.extname(name).toLowerCase();
+      const id = digest(bytes, 'md5');
+      name = id + extension;
+      changed.set(asset.name, {name, id});
+    }
+    addAsset(assets, name, bytes);
+  }
+  for (const target of nativeTargets) for (const field of ['costumes', 'sounds']) {
+    for (const entry of target[field]) {
+      const old = entry.md5ext ?? (entry.assetId + '.' + entry.dataFormat);
+      const replacement = changed.get(old);
+      if (replacement) {
+        entry.assetId = replacement.id;
+        if ('md5ext' in entry) entry.md5ext = replacement.name;
+        if ('md5' in entry) entry.md5 = replacement.name;
+        if (field === 'sounds' && replacement.name.endsWith('.wav')) Object.assign(entry, wavInfo(assets.get(replacement.name)));
+      }
+      if (changed.has(entry.textLayerMD5)) entry.textLayerMD5 = changed.get(entry.textLayerMD5).name;
+    }
+  }
+  return assets;
+}
+
+export function assemble(source) {
+  const base = path.dirname(path.resolve(source));
+  const {targets, imports, project} = readAuthor(readFileSync(source, 'utf8'));
+  const meta = readMetadata(base, project);
+  const authoredAssets = new Map(), native = [], objects = new Map();
+  let stage, nextLayer = 1;
+  for (const [alias, desc] of targets) {
+    const target = makeTarget(desc.kind, desc.config, base, desc.kind === 'Stage' ? 0 : nextLayer++, authoredAssets, alias);
+    if (desc.kind === 'Stage') stage = target;
+    if (Object.hasOwn(desc.config, 'native')) native.push(target);
+    objects.set(alias, target);
+  }
+  for (const [alias, target] of objects) {
+    const {stacks} = compileBlocks(targets.get(alias).scripts, {target, stage, imports, alias});
+    target.blocks = restoreStacks(stacks, Object.hasOwn(meta.targets, alias) ? meta.targets[alias] : undefined);
+  }
+  const assets = importedAssets(base, meta, native);
+  for (const [name, bytes] of authoredAssets) addAsset(assets, name, bytes);
+  const list = [stage, ...[...objects.values()].filter(t => t !== stage)];
+  return {project:{...meta.header, targets:list}, assets};
+}
+
+export function buildProject(source, output) {
+  if (path.extname(output).toLowerCase() !== '.sb3' || path.resolve(source) === path.resolve(output)) throw new Error('Choose a separate .sb3 output file');
+  const {project, assets} = assemble(source);
+  writeArchive(output, project, assets);
+}
