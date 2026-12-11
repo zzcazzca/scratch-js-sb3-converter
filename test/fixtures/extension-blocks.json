@@ -1,0 +1,165 @@
+{
+  "boost": {
+    "blocks": [
+      ["motorOnFor","command",["MOTOR_ID","menu","boost_menu_MOTOR_ID","MOTOR_ID","A"],["DURATION",4,1]],
+      ["motorOnForRotation","command",["MOTOR_ID","menu","boost_menu_MOTOR_ID","MOTOR_ID","A"],["ROTATION",4,1]],
+      ["motorOn","command",["MOTOR_ID","menu","boost_menu_MOTOR_ID","MOTOR_ID","A"]],
+      ["motorOff","command",["MOTOR_ID","menu","boost_menu_MOTOR_ID","MOTOR_ID","A"]],
+      ["setMotorPower","command",["MOTOR_ID","menu","boost_menu_MOTOR_ID","MOTOR_ID","ABCD"],["POWER",4,100]],
+      ["setMotorDirection","command",["MOTOR_ID","menu","boost_menu_MOTOR_ID","MOTOR_ID","A"],["MOTOR_DIRECTION","menu","boost_menu_MOTOR_DIRECTION","MOTOR_DIRECTION","this way"]],
+      ["getMotorPosition","reporter",["MOTOR_REPORTER_ID","menu","boost_menu_MOTOR_REPORTER_ID","MOTOR_REPORTER_ID","A"]],
+      ["whenColor","hat",["COLOR","menu","boost_menu_COLOR","COLOR","any"]],
+      ["seeingColor","Boolean",["COLOR","menu","boost_menu_COLOR","COLOR","any"]],
+      ["whenTilted","hat",["TILT_DIRECTION_ANY","menu","boost_menu_TILT_DIRECTION_ANY","TILT_DIRECTION_ANY","any"]],
+      ["getTiltAngle","reporter",["TILT_DIRECTION","menu","boost_menu_TILT_DIRECTION","TILT_DIRECTION","up"]],
+      ["setLightHue","command",["HUE",4,50]]
+    ],
+    "menus": ["MOTOR_ID","MOTOR_REPORTER_ID","MOTOR_DIRECTION","TILT_DIRECTION","TILT_DIRECTION_ANY","COLOR"]
+  },
+  "ev3": {
+    "blocks": [
+      ["motorTurnClockwise","command",["PORT","menu","ev3_menu_motorPorts","motorPorts",0],["TIME",4,1]],
+      ["motorTurnCounterClockwise","command",["PORT","menu","ev3_menu_motorPorts","motorPorts",0],["TIME",4,1]],
+      ["motorSetPower","command",["PORT","menu","ev3_menu_motorPorts","motorPorts",0],["POWER",4,100]],
+      ["getMotorPosition","reporter",["PORT","menu","ev3_menu_motorPorts","motorPorts",0]],
+      ["whenButtonPressed","hat",["PORT","menu","ev3_menu_sensorPorts","sensorPorts",0]],
+      ["whenDistanceLessThan","hat",["DISTANCE",4,5]],
+      ["whenBrightnessLessThan","hat",["DISTANCE",4,50]],
+      ["buttonPressed","Boolean",["PORT","menu","ev3_menu_sensorPorts","sensorPorts",0]],
+      ["getDistance","reporter"],
+      ["getBrightness","reporter"],
+      ["beep","command",["NOTE","menu","note","NOTE",60],["TIME",4,0.5]]
+    ],
+    "menus": ["motorPorts","sensorPorts"]
+  },
+  "faceSensing": {
+    "blocks": [
+      ["goToPart","command",["PART","field","2"]],
+      ["pointInFaceTiltDirection","command"],
+      ["setSizeToFaceSize","command"],
+      ["whenTilted","hat",["DIRECTION","field","left"]],
+      ["whenSpriteTouchesPart","hat",["PART","field","2"]],
+      ["whenFaceDetected","hat"],
+      ["faceIsDetected","Boolean"],
+      ["faceTilt","reporter"],
+      ["faceSize","reporter"]
+    ],
+    "menus": ["PART","TILT"]
+  },
+  "gdxfor": {
+    "blocks": [
+      ["whenGesture","hat",["GESTURE","menu","gdxfor_menu_gestureOptions","gestureOptions","shaken"]],
+      ["whenForcePushedOrPulled","hat",["PUSH_PULL","menu","gdxfor_menu_pushPullOptions","pushPullOptions","pushed"]],
+      ["getForce","reporter"],
+      ["whenTilted","hat",["TILT","menu","gdxfor_menu_tiltAnyOptions","tiltAnyOptions","any"]],
+      ["isTilted","Boolean",["TILT","menu","gdxfor_menu_tiltAnyOptions","tiltAnyOptions","any"]],
+      ["getTilt","reporter",["TILT","menu","gdxfor_menu_tiltOptions","tiltOptions","front"]],
+      ["isFreeFalling","Boolean"],
+      ["getSpinSpeed","reporter",["DIRECTION","menu","gdxfor_menu_axisOptions","axisOptions","z"]],
+      ["getAcceleration","reporter",["DIRECTION","menu","gdxfor_menu_axisOptions","axisOptions","x"]]
+    ],
+    "menus": ["pushPullOptions","gestureOptions","axisOptions","tiltOptions","tiltAnyOptions"]
+  },
+  "makeymakey": {
+    "blocks": [
+      ["whenMakeyKeyPressed","hat",["KEY","menu","makeymakey_menu_KEY","KEY","SPACE"]],
+      ["whenCodePressed","hat",["SEQUENCE","menu","makeymakey_menu_SEQUENCE","SEQUENCE","LEFT UP RIGHT"]]
+    ],
+    "menus": ["KEY","SEQUENCE"]
+  },
+  "microbit": {
+    "blocks": [
+      ["whenButtonPressed","hat",["BTN","menu","microbit_menu_buttons","buttons","A"]],
+      ["isButtonPressed","Boolean",["BTN","menu","microbit_menu_buttons","buttons","A"]],
+      ["whenGesture","hat",["GESTURE","menu","microbit_menu_gestures","gestures","moved"]],
+      ["displaySymbol","command",["MATRIX","menu","matrix","MATRIX","0101010101100010101000100"]],
+      ["displayText","command",["TEXT",10,"Hello!"]],
+      ["displayClear","command"],
+      ["whenTilted","hat",["DIRECTION","menu","microbit_menu_tiltDirectionAny","tiltDirectionAny","any"]],
+      ["isTilted","Boolean",["DIRECTION","menu","microbit_menu_tiltDirectionAny","tiltDirectionAny","any"]],
+      ["getTiltAngle","reporter",["DIRECTION","menu","microbit_menu_tiltDirection","tiltDirection","front"]],
+      ["whenPinConnected","hat",["PIN","menu","microbit_menu_touchPins","touchPins","0"]]
+    ],
+    "menus": ["buttons","gestures","pinState","tiltDirection","tiltDirectionAny","touchPins"]
+  },
+  "music": {
+    "blocks": [
+      ["playDrumForBeats","command",["DRUM","menu","music_menu_DRUM","DRUM",1],["BEATS",4,0.25]],
+      ["midiPlayDrumForBeats","command",["DRUM","menu","music_menu_DRUM","DRUM",1],["BEATS",4,0.25]],
+      ["restForBeats","command",["BEATS",4,0.25]],
+      ["playNoteForBeats","command",["NOTE","menu","note","NOTE",60],["BEATS",4,0.25]],
+      ["setInstrument","command",["INSTRUMENT","menu","music_menu_INSTRUMENT","INSTRUMENT",1]],
+      ["midiSetInstrument","command",["INSTRUMENT",4,1]],
+      ["setTempo","command",["TEMPO",4,60]],
+      ["changeTempo","command",["TEMPO",4,20]],
+      ["getTempo","reporter"]
+    ],
+    "menus": ["DRUM","INSTRUMENT"]
+  },
+  "pen": {
+    "blocks": [
+      ["clear","command"],
+      ["stamp","command"],
+      ["penDown","command"],
+      ["penUp","command"],
+      ["setPenColorToColor","command",["COLOR",9,"#224466"]],
+      ["changePenColorParamBy","command",["COLOR_PARAM","menu","pen_menu_colorParam","colorParam","color"],["VALUE",4,10]],
+      ["setPenColorParamTo","command",["COLOR_PARAM","menu","pen_menu_colorParam","colorParam","color"],["VALUE",4,50]],
+      ["changePenSizeBy","command",["SIZE",4,1]],
+      ["setPenSizeTo","command",["SIZE",4,1]],
+      ["setPenShadeToNumber","command",["SHADE",4,1]],
+      ["changePenShadeBy","command",["SHADE",4,1]],
+      ["setPenHueToNumber","command",["HUE",4,1]],
+      ["changePenHueBy","command",["HUE",4,1]]
+    ],
+    "menus": ["colorParam"]
+  },
+  "text2speech": {
+    "blocks": [
+      ["speakAndWait","command",["WORDS",10,"hello"]],
+      ["setVoice","command",["VOICE","menu","text2speech_menu_voices","voices","ALTO"]],
+      ["setLanguage","command",["LANGUAGE","menu","text2speech_menu_languages","languages","en"]]
+    ],
+    "menus": ["voices","languages"]
+  },
+  "translate": {
+    "blocks": [
+      ["getTranslate","reporter",["WORDS",10,"hello"],["LANGUAGE","menu","translate_menu_languages","languages","en"]],
+      ["getViewerLanguage","reporter"]
+    ],
+    "menus": ["languages"]
+  },
+  "videoSensing": {
+    "blocks": [
+      ["whenMotionGreaterThan","hat",["REFERENCE",4,10]],
+      ["videoOn","reporter",["ATTRIBUTE","menu","videoSensing_menu_ATTRIBUTE","ATTRIBUTE","motion"],["SUBJECT","menu","videoSensing_menu_SUBJECT","SUBJECT","this sprite"]],
+      ["videoToggle","command",["VIDEO_STATE","menu","videoSensing_menu_VIDEO_STATE","VIDEO_STATE","on"]],
+      ["setVideoTransparency","command",["TRANSPARENCY",4,50]]
+    ],
+    "menus": ["ATTRIBUTE","SUBJECT","VIDEO_STATE"]
+  },
+  "wedo2": {
+    "blocks": [
+      ["motorOnFor","command",["MOTOR_ID","menu","wedo2_menu_MOTOR_ID","MOTOR_ID","motor"],["DURATION",4,1]],
+      ["motorOn","command",["MOTOR_ID","menu","wedo2_menu_MOTOR_ID","MOTOR_ID","motor"]],
+      ["motorOff","command",["MOTOR_ID","menu","wedo2_menu_MOTOR_ID","MOTOR_ID","motor"]],
+      ["startMotorPower","command",["MOTOR_ID","menu","wedo2_menu_MOTOR_ID","MOTOR_ID","motor"],["POWER",4,100]],
+      ["setMotorDirection","command",["MOTOR_ID","menu","wedo2_menu_MOTOR_ID","MOTOR_ID","motor"],["MOTOR_DIRECTION","menu","wedo2_menu_MOTOR_DIRECTION","MOTOR_DIRECTION","this way"]],
+      ["setLightHue","command",["HUE",4,50]],
+      ["playNoteFor","command",["NOTE",4,60],["DURATION",4,0.5]],
+      ["whenDistance","hat",["OP","menu","wedo2_menu_OP","OP","<"],["REFERENCE",4,50]],
+      ["whenTilted","hat",["TILT_DIRECTION_ANY","menu","wedo2_menu_TILT_DIRECTION_ANY","TILT_DIRECTION_ANY","any"]],
+      ["getDistance","reporter"],
+      ["isTilted","Boolean",["TILT_DIRECTION_ANY","menu","wedo2_menu_TILT_DIRECTION_ANY","TILT_DIRECTION_ANY","any"]],
+      ["getTiltAngle","reporter",["TILT_DIRECTION","menu","wedo2_menu_TILT_DIRECTION","TILT_DIRECTION","up"]]
+    ],
+    "menus": ["MOTOR_ID","MOTOR_DIRECTION","TILT_DIRECTION","TILT_DIRECTION_ANY","OP"]
+  },
+  "coreExample": {
+    "blocks": [
+      ["exampleOpcode","reporter"],
+      ["exampleWithInlineImage","command"]
+    ],
+    "menus": []
+  }
+}

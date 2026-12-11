@@ -5,6 +5,7 @@ import { makeTarget, readLocalFile, wavInfo } from './assets.js';
 import { readAuthor } from './author.js';
 import { compileBlocks } from './compile-blocks.js';
 import { restoreStacks } from './identity.js';
+import {EXTENSION_IDS} from './extension-spec.js';
 import { writeArchive } from './archive.js';
 
 export const digest = (bytes, algorithm = 'sha256') => createHash(algorithm).update(bytes).digest('hex');
@@ -50,6 +51,35 @@ function importedAssets(base, metadata, nativeTargets) {
   return assets;
 }
 
+const extensionIds = new Set(EXTENSION_IDS);
+
+export function usedExtensions(targets) {
+  const result = new Set();
+  for (const target of targets) for (const block of Object.values(target.blocks)) {
+    if (typeof block?.opcode !== 'string') continue;
+    const id = block.opcode.split('_', 1)[0];
+    if (extensionIds.has(id)) result.add(id);
+  }
+  return result;
+}
+
+// Older extracted sources predate implicitExtensions. Recover the original
+// use of extensions from their identity plans and original explicit block IDs.
+function legacyImplicitExtensions(meta, objects) {
+  const original = [];
+  for (const [alias, target] of objects) {
+    const info = meta.targets[alias];
+    if (!info) continue;
+    const records = {...info.raw};
+    for (const id of info.order ?? []) if (target.blocks[id]) records[id] = target.blocks[id];
+    for (const plan of info.scripts ?? []) {
+      for (const node of plan.identity.nodes) records[node.original] = node;
+    }
+    original.push({blocks: records});
+  }
+  return usedExtensions(original);
+}
+
 export function assemble(source) {
   const base = path.dirname(path.resolve(source));
   const {targets, imports, project} = readAuthor(readFileSync(source, 'utf8'));
@@ -63,13 +93,19 @@ export function assemble(source) {
     objects.set(alias, target);
   }
   for (const [alias, target] of objects) {
-    const {stacks} = compileBlocks(targets.get(alias).scripts, {target, stage, imports, alias});
-    target.blocks = restoreStacks(stacks, Object.hasOwn(meta.targets, alias) ? meta.targets[alias] : undefined);
+    const authored = targets.get(alias);
+    const {stacks} = compileBlocks(authored.scripts, {target, stage, imports, alias});
+    target.blocks = restoreStacks(stacks, Object.hasOwn(meta.targets, alias) ? meta.targets[alias] : undefined, authored.blocks);
   }
   const assets = importedAssets(base, meta, native);
   for (const [name, bytes] of authoredAssets) addAsset(assets, name, bytes);
   const list = [stage, ...[...objects.values()].filter(t => t !== stage)];
-  return {project:{...meta.header, targets:list}, assets};
+  const header = {...meta.header};
+  const original = new Set(meta.implicitExtensions ?? (project ? legacyImplicitExtensions(meta, objects) : []));
+  for (const id of usedExtensions(list)) {
+    if (!original.has(id) && !header.extensions?.includes(id)) (header.extensions ??= []).push(id);
+  }
+  return {project:{...header, targets:list}, assets};
 }
 
 export function buildProject(source, output) {

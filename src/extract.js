@@ -7,9 +7,10 @@ import {readAuthor} from './author.js';
 import {compileBlocks} from './compile-blocks.js';
 import {decompileBlocks} from './decompile-blocks.js';
 import {captureIdentity, equalJson} from './identity.js';
-import {assemble, digest} from './project.js';
+import {assemble, digest, usedExtensions} from './project.js';
+import * as sourceBindings from './blocks.js';
 
-const bindings = ['Project', 'Stage', 'Sprite', 'motion', 'looks', 'sound', 'control', 'data'];
+const bindings = Object.keys(sourceBindings);
 const imports = "import { " + bindings.join(', ') + " } from 'scratch-js-sb3-converter/blocks';";
 
 function uniqueAlias(label, fallback, used) {
@@ -35,6 +36,7 @@ function configFor(target, alias, layer, assetFiles, directory) {
     if (target.currentCostume) config.current = target.costumes[target.currentCostume].name;
     if (target.sounds.length) config.sounds = target.sounds.map(s => ({name:s.name, file:assetFiles.get(s.md5ext)}));
     if (Object.keys(target.variables).length) config.variables = Object.fromEntries(Object.values(target.variables).map(v => v.slice(0,2)));
+    if (Object.keys(target.lists).length) config.lists = Object.fromEntries(Object.values(target.lists));
     const defaults = {volume:100};
     if (!target.isStage) Object.assign(defaults, {x:0,y:0,size:100,direction:90,visible:true,draggable:false,rotationStyle:'all around'});
     for (const [key,value] of Object.entries(defaults)) if (target[key] !== value) config[key] = target[key];
@@ -55,21 +57,31 @@ function scriptSource(item) {
 
 function describeTarget(target, stage, alias, used, declaration, warnings) {
   const nativeFallback = message => {
-    warnings.push(target.name + ': preserved native script graph (' + message + ')');
+    warnings.push(target.name + ': using explicit block records (' + message + ')');
     return {scripts:[], raw:target.blocks, order:Object.keys(target.blocks), plans:[]};
   };
   try {
-    const {scripts,raw,warnings:messages} = decompileBlocks(target,stage,alias,used);
+    const identities = new Map();
+    const verify = (candidates, errors) => {
+      const lines = [imports, declaration, ...candidates.map(scriptSource)];
+      const parsed = readAuthor(lines.join('\n'), {requireStage:false});
+      const context = {target, stage, alias, imports:parsed.imports};
+      const {stacks} = compileBlocks(parsed.targets.get(alias).scripts, context,
+        (key, error) => errors.set(key, error.message));
+      for (const item of candidates) {
+        if (!stacks.has(item.key)) continue;
+        try {
+          const identity = captureIdentity(stacks.get(item.key), target.blocks, item.root);
+          if (item.detached.length) identity.detached = item.detached;
+          identities.set(item.key, identity);
+        } catch (error) {
+          errors.set(item.key, error.message);
+        }
+      }
+    };
+    const {scripts,raw,warnings:messages} = decompileBlocks(target,stage,alias,used,verify);
     warnings.push(...messages);
-    if (!scripts.length) return {scripts:[], raw, order:Object.keys(target.blocks), plans:[]};
-    // Only the object names and scripts are required to calculate ID bindings;
-    // compile their sockets using the actual target's variables and costumes.
-    const lines = [imports, declaration, ...scripts.map(scriptSource)];
-    const parsed = readAuthor(lines.join('\n'), {requireStage:false});
-    const {stacks} = compileBlocks(parsed.targets.get(alias).scripts, {target,stage,alias,imports:parsed.imports});
-    const plans = scripts.map(item => ({
-      key:item.key, identity:captureIdentity(stacks.get(item.key), target.blocks, item.root),
-    }));
+    const plans = scripts.map(item => ({key:item.key, identity:identities.get(item.key)}));
     return {scripts, raw, order:Object.keys(target.blocks), plans};
   } catch (error) {
     return nativeFallback(error.message);
@@ -80,6 +92,9 @@ function writeSources(input, directory) {
   const {project, assets} = readArchive(input);
   const {targets, ...header} = project;
   const metadata = {version:1, header, assets:[], targets:Object.create(null)};
+  // Some older projects rely on the VM inferring an extension from its opcode.
+  // Keep their header intact while allowing JS edits to register new extensions.
+  metadata.implicitExtensions = [...usedExtensions(targets)].filter(id => !header.extensions?.includes(id));
   const files = new Map(), warnings = [];
   mkdirSync(path.join(directory, 'assets'));
   for (const [name,bytes] of assets) {
@@ -98,8 +113,16 @@ function writeSources(input, directory) {
     const declaration = 'const ' + alias + ' = ' + (target.isStage ? 'Stage' : 'Sprite') + '(' + JSON.stringify(config,null,2) + ');';
     source.push('',declaration);
     const result = describeTarget(target,targets[0],alias,used,declaration,warnings);
-    metadata.targets[alias] = {raw:result.raw,order:result.order,scripts:result.plans};
-    if (Object.keys(result.raw).length) scriptLines.push('', '// Native blocks for ' + alias + ' are stored in project-data.json.');
+    metadata.targets[alias] = {raw:{},order:result.order,scripts:result.plans};
+    for (const [id, block] of Object.entries(result.raw)) {
+      const args = [id];
+      if (Array.isArray(block)) args.push(block);
+      else {
+        const {opcode, ...properties} = block;
+        args.push(opcode, properties);
+      }
+      scriptLines.push(alias + '.block(' + args.map(value => JSON.stringify(value)).join(', ') + ');');
+    }
     for (const item of result.scripts) scriptLines.push('',scriptSource(item));
   });
   const sourcePath = path.join(directory,'project.js');

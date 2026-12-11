@@ -148,6 +148,17 @@ function variables(spec, alias) {
   }));
 }
 
+function lists(spec, alias) {
+  return Object.fromEntries(Object.entries(record(spec, 'lists')).map(([name, items]) => {
+    nonempty(name, 'List name');
+    if (!Array.isArray(items) || items.some(value =>
+      typeof value !== 'string' && typeof value !== 'boolean' && !Number.isFinite(value))) {
+      throw new Error(`Invalid list contents: ${name}`);
+    }
+    return [`${alias}:l:${name}`, [name, [...items]]];
+  }));
+}
+
 export function makeTarget(kind, config, baseDir, layer, assets, alias) {
   if (kind !== 'Stage' && kind !== 'Sprite') throw new Error(`Unknown target type: ${kind}`);
   const stage = kind === 'Stage';
@@ -161,7 +172,7 @@ export function makeTarget(kind, config, baseDir, layer, assets, alias) {
     nonempty(native.name, 'Target name');
     return { ...structuredClone(native), blocks: {} };
   }
-  const common = ['name', 'variables', 'current', 'volume', 'sounds'];
+  const common = ['name', 'variables', 'lists', 'current', 'volume', 'sounds'];
   const specific = stage ? ['backdrops'] : ['costumes', 'x', 'y', 'size', 'direction', 'visible', 'draggable', 'rotationStyle'];
   onlyKeys(config, [...common, ...specific], kind);
   if (!Number.isInteger(layer) || (stage ? layer !== 0 : layer < 1)) throw new Error(`Invalid ${kind} layer: ${layer}`);
@@ -177,7 +188,7 @@ export function makeTarget(kind, config, baseDir, layer, assets, alias) {
   if (currentCostume === -1) throw new Error(`Unknown current costume: ${current}`);
   const target = {
     isStage: stage, name, layerOrder: layer, variables: variables(config.variables ?? {}, alias ?? name),
-    lists: {}, broadcasts: {}, blocks: {}, comments: {}, currentCostume, costumes,
+    lists: lists(config.lists ?? {}, alias ?? name), broadcasts: {}, blocks: {}, comments: {}, currentCostume, costumes,
     sounds: uniqueMedia(config.sounds ?? [], item => sound(item, baseDir, collected), 'Sounds'),
     volume: finite(config.volume ?? 100, 'volume', 0, 100)
   };

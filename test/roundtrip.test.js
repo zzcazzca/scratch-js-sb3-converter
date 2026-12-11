@@ -100,10 +100,10 @@ test('foreign scripts, comments, monitors and native block order survive next to
   buildProject(example, p.original);
   const native = unpack(p.original);
   const sprite = native.project.targets[1];
-  native.project.extensions = ['pen'];
+  native.project.extensions = ['vendor'];
   native.project.monitors = [{id: 'watch-x', mode: 'default', opcode: 'motion_xposition',
     params: {}, spriteName: sprite.name, value: sprite.x, width: 0, height: 0, x: 10, y: 8, visible: true}];
-  const stamp = {opcode: 'pen_stamp', parent: null, next: null, topLevel: true, inputs: {}, fields: {},
+  const stamp = {opcode: 'vendor_stamp', parent: null, next: null, topLevel: true, inputs: {}, fields: {},
     shadow: false, x: 432, y: 181, comment: 'annotation'};
   sprite.comments.annotation = {blockId: 'stamp-id', x: 50, y: 35, width: 160, height: 80,
     minimized: false, text: 'Stamp this costume'};
@@ -115,6 +115,34 @@ test('foreign scripts, comments, monitors and native block order survive next to
   assert.match(readFileSync(p.js, 'utf8'), /whenKeyPressed\(/);
   buildProject(p.js, p.result);
   assertSameArchive(unpack(p.result), native);
+  const source = readFileSync(p.js, 'utf8');
+  assert.match(source, /\.block\("stamp-id", "vendor_stamp"/);
+  writeFileSync(p.js, source.replace('"stamp-id", "vendor_stamp"', '"stamp-id", "vendor_clear"'));
+  buildProject(p.js, p.result);
+  stamp.opcode = 'vendor_clear';
+  assertSameArchive(unpack(p.result), native);
+});
+
+test('literal extension block records can be authored, linked and edited without project metadata', t => {
+  const p = paths(t);
+  const js = path.join(p.dir, 'author.js');
+  const source = [
+    "import {Stage} from 'scratch-js-sb3-converter/blocks';",
+    'const stage = Stage();',
+    'stage.block("hat", "vendor_event", {parent:null,next:"action",inputs:{},fields:{},topLevel:true,shadow:false,x:20,y:40});',
+    'stage.block("action", "vendor_action", {parent:"hat",next:null,inputs:{VALUE:[1,[10,"hello"]]},fields:{},topLevel:false,shadow:false});'
+  ].join('\n');
+  writeFileSync(js, source);
+  buildProject(js, p.original);
+  assert.ok(extractProject(p.original, p.folder).length);
+  const extracted = readFileSync(p.js, 'utf8');
+  const changed = extracted.replace('[10,"hello"]', '[10,"world"]');
+  assert.notEqual(extracted, changed);
+  writeFileSync(p.js, changed);
+  buildProject(p.js, p.result);
+  const expected = unpack(p.original);
+  expected.project.targets[0].blocks.action.inputs.VALUE[1][1] = 'world';
+  assertSameArchive(unpack(p.result), expected);
 });
 
 test('extracted costumes can be edited and receive a new content address', t => {
@@ -172,4 +200,57 @@ test('an unsupported custom procedure retains its callers and the other target s
   assert.doesNotMatch(js, /\.whenKeyPressed\(/);
   buildProject(p.js, p.result);
   assertSameArchive(unpack(p.result), native);
+});
+
+test('editing a literal preserves the covered shadow in another socket of the same block', t => {
+  const p = paths(t);
+  const author = path.join(p.dir, 'author.js');
+  writeFileSync(path.join(p.dir, 'cat.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>');
+  writeFileSync(author, `import {Stage, Sprite, motion, data} from 'scratch-js-sb3-converter/blocks';
+const stage = Stage();
+const cat = Sprite({name: 'Cat', variables: {score: 5}, costumes: [{name: 'cat', file: 'cat.svg', center: [1, 1]}]});
+cat.whenKeyPressed('x', () => { motion.goTo(12, data.get('score')); });`);
+  buildProject(author, p.original);
+  const native = unpack(p.original);
+  const blocks = native.project.targets[1].blocks;
+  const goTo = Object.values(blocks).find(b => b.opcode === 'motion_gotoxy');
+  goTo.inputs.Y[2][1] = '42';
+  pack(p.original, native);
+  assert.deepEqual(extractProject(p.original, p.folder), []);
+  const before = readFileSync(p.js, 'utf8');
+  const after = before.replace('motion.goTo(12,', 'motion.goTo(25,');
+  assert.notEqual(after, before);
+  writeFileSync(p.js, after);
+  buildProject(p.js, p.result);
+  goTo.inputs.X[1][1] = '25';
+  assertSameArchive(unpack(p.result), native);
+});
+
+test('unreachable remnants stay outside editable script bodies and follow their owner on deletion', t => {
+  const p = paths(t);
+  buildProject(example, p.original);
+  const native = unpack(p.original);
+  const blocks = native.project.targets[1].blocks;
+  const hatId = Object.keys(blocks).find(id => blocks[id].opcode === 'event_whenkeypressed');
+  blocks.remnant = {opcode:'looks_hide', parent:hatId, next:'remnant-next', inputs:{}, fields:{},
+    shadow:false, topLevel:false};
+  blocks['remnant-next'] = {opcode:'vendor_disconnected', parent:'remnant', next:null, inputs:{}, fields:{},
+    shadow:false, topLevel:false};
+  pack(p.original, native);
+  assert.deepEqual(extractProject(p.original, p.folder), []);
+  const source = readFileSync(p.js, 'utf8');
+  assert.match(source, /whenKeyPressed\("x"/);
+  assert.match(source, /\.block\("remnant-next", "vendor_disconnected"/);
+  buildProject(p.js, p.result);
+  assertSameArchive(unpack(p.result), native);
+  const marker = '// @scratch-id ' + Buffer.from(hatId).toString('base64url');
+  const start = source.indexOf(marker);
+  assert.ok(start >= 0);
+  const end = source.indexOf('\n});', start);
+  assert.ok(end > start);
+  writeFileSync(p.js, source.slice(0, start) + source.slice(end + '\n});'.length));
+  buildProject(p.js, p.result);
+  const edited = unpack(p.result).project.targets[1].blocks;
+  assert.ok(!Object.hasOwn(edited, hatId) && !Object.hasOwn(edited, 'remnant') && !Object.hasOwn(edited, 'remnant-next'));
+  assert.ok(Object.values(edited).some(b => b.opcode === 'procedures_definition'));
 });
